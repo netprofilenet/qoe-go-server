@@ -1,0 +1,2185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speed Test</title>
+    <!-- Normalize.css for cross-browser consistency -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            -webkit-text-size-adjust: 100%;
+            -ms-text-size-adjust: 100%;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+            background: #FFFFFF;
+            color: #000000;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
+            min-width: 320px;
+        }
+
+        .header {
+            padding: 12px 24px;
+            border-bottom: 1px solid #E0E0E0;
+        }
+
+        .header h1 {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .two-column {
+            display: grid;
+            grid-template-columns: 72% 28%;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .left-column {
+            /* Container for mode layouts and shared charts */
+        }
+
+        .metrics-section h2 {
+            font-size: 1.125rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        .metrics-row {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .metric {
+            flex: none;
+        }
+
+        .metric-label {
+            font-size: 0.75rem;
+            color: #666666;
+            margin-bottom: 4px;
+        }
+
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            line-height: 1.1;
+            color: #000000;
+        }
+
+        .metric-unit {
+            font-size: 0.875rem;
+            color: #666666;
+            margin-left: 4px;
+        }
+
+        /* Status Badge Styles */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .metric-sub {
+            font-size: 0.625rem;
+            color: #666666;
+            margin-top: 4px;
+        }
+
+        .arrow-down { color: #FF9966; }
+        .arrow-up { color: #4CAF50; }
+
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin: 16px 0;
+        }
+
+        .chart-wrapper {
+            height: 280px;
+            border: 1px solid #E0E0E0;
+            border-radius: 6px;
+            padding: 12px;
+            position: relative;
+        }
+
+        .chart-header {
+            display: -webkit-flex;
+            display: flex;
+            -webkit-justify-content: space-between;
+            justify-content: space-between;
+            -webkit-align-items: center;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .chart-title {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #666;
+        }
+
+        .toggle-view-btn {
+            background: white;
+            border: 1px solid #E0E0E0;
+            border-radius: 3px;
+            padding: 3px 6px;
+            font-size: 0.55rem;
+            line-height: 1.2;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+            min-width: 32px;
+            width: auto;
+            height: 20px;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-align-items: center;
+            align-items: center;
+            -webkit-justify-content: center;
+            justify-content: center;
+            font-weight: 500;
+            letter-spacing: 0.02em;
+            -webkit-appearance: none;
+            flex-shrink: 0;
+        }
+
+        .toggle-view-btn:hover {
+            background: #F5F5F5;
+            border-color: #999;
+        }
+
+        .sample-count {
+            font-size: 0.55rem;
+            color: #999;
+            font-weight: 400;
+            margin-left: 4px;
+        }
+
+        .chart-view {
+            height: 100%;
+        }
+
+        .chart-wrapper .chart-view {
+            height: -webkit-calc(100% - 30px);
+            height: calc(100% - 30px);
+        }
+
+        .chart-wrapper canvas {
+            max-height: 100%;
+            width: 100%;
+        }
+
+        .table-view {
+            display: none;
+            overflow-y: auto;
+        }
+
+        .chart-wrapper .table-view {
+            height: -webkit-calc(100% - 30px);
+            height: calc(100% - 30px);
+        }
+
+        .table-view.active {
+            display: block;
+        }
+
+        .table-view {
+            max-height: 400px;
+            margin-top: 8px;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.65rem;
+        }
+
+        .data-table th {
+            background: #F5F5F5;
+            padding: 8px;
+            text-align: left;
+            font-weight: 600;
+            color: #666;
+            border-bottom: 2px solid #E0E0E0;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        .data-table td {
+            padding: 6px 8px;
+            border-bottom: 1px solid #F0F0F0;
+            color: #333;
+        }
+
+        .data-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .data-table tbody tr:hover {
+            background: #FAFAFA;
+        }
+
+        .data-table tbody tr:nth-child(even) {
+            background: #FCFCFC;
+        }
+
+        .controls {
+            display: -webkit-flex;
+            display: flex;
+            gap: 10px;
+            margin: 16px 0;
+        }
+
+        button {
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .btn-outline {
+            background: white;
+            border: 1px solid #E0E0E0;
+            color: #666666;
+        }
+
+        .btn-outline:hover:not(:disabled) {
+            background: #F5F5F5;
+        }
+
+        .btn-primary {
+            background: #1a73e8;
+            border: none;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #1557b0;
+        }
+
+        .btn-icon {
+            padding: 8px;
+            background: white;
+            border: 1px solid #E0E0E0;
+            width: 36px;
+            height: 36px;
+        }
+
+        .server-location {
+            padding: 16px;
+            border-left: 1px solid #E0E0E0;
+        }
+
+        .server-location h3 {
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .map-placeholder {
+            width: 100%;
+            height: 120px;
+            background: #F5F5F5;
+            border-radius: 6px;
+            margin: 12px 0;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-align-items: center;
+            align-items: center;
+            -webkit-justify-content: center;
+            justify-content: center;
+            font-size: 1.125rem;
+        }
+
+        .server-details {
+            font-size: 0.8125rem;
+        }
+
+        .detail-row {
+            display: -webkit-flex;
+            display: flex;
+            -webkit-justify-content: space-between;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid #F0F0F0;
+        }
+
+        .detail-label {
+            color: #666666;
+        }
+
+        .detail-value {
+            color: #000000;
+            font-weight: 500;
+        }
+
+        .network-quality {
+            padding: 16px;
+            border-top: 1px solid #E0E0E0;
+            border-bottom: 1px solid #E0E0E0;
+            margin: 20px 0;
+        }
+
+        .network-quality h3 {
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .quality-ratings {
+            display: -webkit-flex;
+            display: flex;
+            gap: 12px;
+            -webkit-align-items: center;
+            align-items: center;
+            -webkit-flex-wrap: wrap;
+            flex-wrap: wrap;
+            font-size: 0.8125rem;
+        }
+
+        .separator {
+            color: #CCCCCC;
+        }
+
+        .rating-good { color: #4CAF50; }
+        .rating-fair { color: #FF9800; }
+        .rating-poor { color: #F44336; }
+
+        .detailed-measurements {
+            margin-top: 32px;
+        }
+
+        .measurement-section {
+            border: 1px solid #E0E0E0;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .measurement-section summary {
+            cursor: pointer;
+            font-weight: 600;
+            padding: 16px;
+            list-style: none;
+        }
+
+        .measurement-section summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .measurement-items {
+            padding: 16px;
+            border-top: 1px solid #E0E0E0;
+        }
+
+        .sample-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.875rem;
+            margin-top: 12px;
+        }
+
+        .sample-table th {
+            background: #F5F5F5;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #666666;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            border-bottom: 2px solid #E0E0E0;
+        }
+
+        .sample-table td {
+            padding: 12px;
+            border-bottom: 1px solid #F0F0F0;
+        }
+
+        .sample-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .info-icon {
+            color: #999999;
+            cursor: help;
+        }
+
+        .box-plot-container {
+            margin: 16px 0;
+        }
+
+        .box-plot-item {
+            margin-bottom: 12px;
+        }
+
+        .box-plot-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: #000000;
+        }
+
+        .box-plot-stats {
+            font-size: 0.625rem;
+            color: #666666;
+            margin-bottom: 6px;
+        }
+
+        .box-plot-viz {
+            position: relative;
+            height: 36px;
+            background: #F5F5F5;
+            border-radius: 4px;
+            margin: 6px 0;
+        }
+
+        .box-plot-range {
+            position: absolute;
+            height: 2px;
+            background: #CCCCCC;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .box-plot-box {
+            position: absolute;
+            height: 30px;
+            background: linear-gradient(135deg, rgba(255, 153, 102, 0.3), rgba(255, 153, 102, 0.2));
+            border: 2px solid #FF9966;
+            border-radius: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .box-plot-box.upload {
+            background: linear-gradient(135deg, rgba(153, 102, 255, 0.3), rgba(153, 102, 255, 0.2));
+            border-color: #9966FF;
+        }
+
+        .box-plot-median {
+            position: absolute;
+            width: 3px;
+            height: 30px;
+            background: #FF9966;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .box-plot-median.upload {
+            background: #9966FF;
+        }
+
+        .box-plot-whisker {
+            position: absolute;
+            width: 2px;
+            height: 20px;
+            background: #666666;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .box-plot-points {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+        }
+
+        .box-plot-point {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background: #FF9966;
+            border: 1px solid #fff;
+            border-radius: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0.7;
+        }
+
+        .box-plot-point.upload {
+            background: #9966FF;
+        }
+
+        /* Tablet and below */
+        @media (max-width: 1024px) {
+            .two-column {
+                grid-template-columns: 1fr;
+            }
+
+            .server-location {
+                border-left: none;
+                border-top: 1px solid #E0E0E0;
+            }
+
+            .metrics-row {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 12px;
+            }
+
+            .charts-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Mobile landscape and below */
+        @media (max-width: 768px) {
+            .header {
+                padding: 10px 16px;
+            }
+
+            .container {
+                padding: 16px;
+            }
+
+            .metrics-row {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 12px;
+            }
+
+            .metric-value {
+                font-size: 2rem;
+            }
+
+            .chart-wrapper {
+                height: 220px;
+            }
+        }
+
+        /* Mobile portrait */
+        @media (max-width: 640px) {
+            .metrics-row {
+                grid-template-columns: 1fr;
+                gap: 16px;
+            }
+
+            .metric {
+                text-align: center;
+            }
+
+            .metric-value {
+                font-size: 2.5rem;
+            }
+
+            .chart-wrapper {
+                height: 200px;
+            }
+
+            .chart-title {
+                font-size: 0.65rem;
+            }
+
+            .toggle-view-btn {
+                font-size: 0.5rem;
+                min-width: 28px;
+                padding: 2px 4px;
+            }
+
+            .box-plot-label {
+                font-size: 0.7rem;
+            }
+
+            .box-plot-stats {
+                font-size: 0.6rem;
+            }
+        }
+
+        /* Ensure Safari smooth rendering */
+        @supports (-webkit-appearance: none) {
+            button {
+                -webkit-font-smoothing: antialiased;
+            }
+        }
+
+        /* Mode card hover effects */
+        .mode-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+            border-color: #4CAF50 !important;
+        }
+
+        .mode-card:active {
+            transform: translateY(-2px) scale(0.98);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Speed Test</h1>
+    </div>
+
+    <!-- Top control bar with server info and buttons -->
+    <div style="background: white; border-bottom: 1px solid #E0E0E0; padding: 12px 20px;">
+        <div style="max-width: 1400px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 20px;">
+            <!-- Server location info (left side) -->
+            <div style="display: flex; align-items: center; gap: 20px; flex: 1;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <div style="width: 40px; height: 40px; background: #E8F5E9; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600; color: #4CAF50;">LOC</div>
+                    <div>
+                        <div style="font-weight: 600; font-size: 0.875rem;" id="top-location-name">--</div>
+                        <div style="font-size: 0.75rem; color: #666;" id="top-server-location">--</div>
+                    </div>
+                </div>
+                <div style="font-size: 0.75rem; color: #666;" id="top-connection-type">--</div>
+            </div>
+
+            <!-- Control buttons (right side) -->
+            <div style="display: flex; gap: 8px; align-items: center;">
+                <button class="btn-outline" id="top-back-btn" style="padding: 8px 16px; font-size: 0.875rem;">
+                    ← New Test
+                </button>
+                <button class="btn-outline" id="top-pause-btn" disabled style="padding: 8px 16px; font-size: 0.875rem;">
+                    ⏸ Pause
+                </button>
+                <button class="btn-primary" id="top-start-btn" style="padding: 8px 20px; font-size: 0.875rem;">
+                    🔄 Start Test
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div style="max-width: 1400px; margin: 0 auto;">
+            <div class="left-column" style="width: 100%;">
+
+            <!-- SHARED CHARTS SECTION (visible in all test modes) -->
+            <!-- TEST SELECTION -->
+            <section id="test-selection" class="metrics-section" style="padding: 24px; background: white; border-radius: 8px; margin-bottom: 20px;">
+                <h2 style="margin-bottom: 16px;">Select Tests to Run</h2>
+
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 20px;">
+                    <!-- Quality Mode Selection -->
+                    <div style="padding: 16px; background: #F9F9F9; border-radius: 6px;">
+                        <label style="display: flex; align-items: center; font-weight: 600; margin-bottom: 8px; cursor: pointer;">
+                            <input type="checkbox" id="select-quality" checked style="margin-right: 8px; width: 18px; height: 18px;">
+                            <span style="font-size: 1rem;">Quality Mode</span>
+                        </label>
+                        <p style="font-size: 0.75rem; color: #666; margin: 0;">Real-world performance with single connection and QoE metrics</p>
+                    </div>
+
+                    <!-- Speed Mode Selection -->
+                    <div style="padding: 16px; background: #F9F9F9; border-radius: 6px;">
+                        <label style="display: flex; align-items: center; font-weight: 600; margin-bottom: 8px; cursor: pointer;">
+                            <input type="checkbox" id="select-speed" checked style="margin-right: 8px; width: 18px; height: 18px;">
+                            <span style="font-size: 1rem;">Speed Mode</span>
+                        </label>
+                        <p style="font-size: 0.75rem; color: #666; margin: 0;">Maximum bandwidth with parallel connections</p>
+                    </div>
+
+                    <!-- Application Mode Selection -->
+                    <div style="padding: 16px; background: #F9F9F9; border-radius: 6px;">
+                        <label style="display: flex; align-items: center; font-weight: 600; margin-bottom: 8px; cursor: pointer;">
+                            <input type="checkbox" id="select-application" checked style="margin-right: 8px; width: 18px; height: 18px;">
+                            <span style="font-size: 1rem;">Application Mode</span>
+                        </label>
+                        <div id="app-test-selection" style="margin-top: 8px; padding-left: 26px;">
+                            <label style="display: block; font-size: 0.75rem; margin-bottom: 4px; cursor: pointer;">
+                                <input type="checkbox" id="select-streaming" checked style="margin-right: 6px;">
+                                Video Streaming
+                            </label>
+                            <label style="display: block; font-size: 0.75rem; margin-bottom: 4px; cursor: pointer;">
+                                <input type="checkbox" id="select-gaming" checked style="margin-right: 6px;">
+                                Gaming
+                            </label>
+                            <label style="display: block; font-size: 0.75rem; margin-bottom: 4px; cursor: pointer;">
+                                <input type="checkbox" id="select-conference" checked style="margin-right: 6px;">
+                                Video Conferencing
+                            </label>
+                            <label style="display: block; font-size: 0.75rem; margin-bottom: 4px; cursor: pointer;">
+                                <input type="checkbox" id="select-voip" checked style="margin-right: 6px;">
+                                VoIP Call Quality
+                            </label>
+                            <label style="display: block; font-size: 0.75rem; cursor: pointer;">
+                                <input type="checkbox" id="select-browsing" checked style="margin-right: 6px;">
+                                Web Browsing
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="text-align: center; padding: 12px; background: #E3F2FD; border-radius: 4px;">
+                    <p style="margin: 0; font-size: 0.875rem; color: #1976D2; font-weight: 500;">
+                        Select one or more test modes above, then click "Start Test" in the top bar
+                    </p>
+                </div>
+            </section>
+
+            <!-- UNIFIED RESULTS CONTAINER -->
+            <div id="unified-results">
+
+            <!-- QUALITY MODE RESULTS -->
+            <section id="quality-results" class="metrics-section" style="display: none; margin-bottom: 24px; background: #FAFAFA; padding: 24px; border-radius: 8px;">
+                <h2 style="display: flex; align-items: center; gap: 12px;">
+                    Network Quality Test
+                    <span id="quality-status" class="status-badge" style="font-size: 0.75rem; font-weight: 500; padding: 4px 12px; border-radius: 12px; background: #E0E0E0; color: #666;">Pending</span>
+                </h2>
+
+                <div class="metrics-row">
+                    <div class="metric">
+                        <div class="metric-label">Download <span class="info-icon">ⓘ</span></div>
+                        <div>
+                            <span class="metric-value" id="quality-download-value">--</span>
+                            <span class="metric-unit">Mbps</span>
+                        </div>
+                        <div class="metric-sub">p90 bandwidth</div>
+                    </div>
+
+                    <div class="metric">
+                        <div class="metric-label">Upload <span class="info-icon">ⓘ</span></div>
+                        <div>
+                            <span class="metric-value" id="quality-upload-value">--</span>
+                            <span class="metric-unit">Mbps</span>
+                        </div>
+                        <div class="metric-sub">p90 bandwidth</div>
+                    </div>
+
+                    <div class="metric">
+                        <div class="metric-label">Latency <span class="info-icon">ⓘ</span></div>
+                        <div>
+                            <span class="metric-value" id="quality-latency-value">--</span>
+                            <span class="metric-unit">ms</span>
+                        </div>
+                        <div class="metric-sub">idle median</div>
+                    </div>
+
+                    <div class="metric">
+                        <div class="metric-label">Bufferbloat <span class="info-icon">ⓘ</span></div>
+                        <div>
+                            <span class="metric-value" id="quality-bufferbloat-value">--</span>
+                            <span class="metric-unit">ms</span>
+                        </div>
+                        <div class="metric-sub">loaded - idle</div>
+                    </div>
+
+                    <div class="metric">
+                        <div class="metric-label">Quality Score <span class="info-icon">ⓘ</span></div>
+                        <div>
+                            <span class="metric-value" id="quality-score-value">--</span>
+                            <span class="metric-unit">/100</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 16px; padding: 12px; background: #F5F5F5; border-radius: 4px;">
+                    <h3 style="font-size: 0.875rem; font-weight: 600; margin-bottom: 8px;">Activity Ratings</h3>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 0.75rem;">
+                        <div>Video Streaming: <strong id="quality-video-rating">--</strong></div>
+                        <div>Gaming: <strong id="quality-gaming-rating">--</strong></div>
+                        <div>Video Chat: <strong id="quality-chat-rating">--</strong></div>
+                    </div>
+                </div>
+
+                <!-- Quality Mode Charts -->
+                <div style="margin-top: 16px;">
+                    <div class="charts-container">
+                        <div class="chart-wrapper">
+                            <div class="chart-header">
+                                <div class="chart-title">Download</div>
+                                <button class="toggle-view-btn" onclick="toggleChartView('download')" title="Toggle table view">TABLE</button>
+                            </div>
+                            <div class="chart-view" id="download-chart-view">
+                                <canvas id="download-chart"></canvas>
+                            </div>
+                            <div class="table-view" id="download-table-view"></div>
+                        </div>
+                        <div class="chart-wrapper">
+                            <div class="chart-header">
+                                <div class="chart-title">Upload</div>
+                                <button class="toggle-view-btn" onclick="toggleChartView('upload')" title="Toggle table view">TABLE</button>
+                            </div>
+                            <div class="chart-view" id="upload-chart-view">
+                                <canvas id="upload-chart"></canvas>
+                            </div>
+                            <div class="table-view" id="upload-table-view"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quality Mode: Measurement Distribution (Box Plots) -->
+                <div style="margin-top: 24px;">
+                    <h3 style="font-size: 0.875rem; font-weight: 600; margin-bottom: 12px;">Measurement Distribution</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px;">
+                        <div>
+                            <div class="chart-header">
+                                <h4 style="font-size: 0.7rem; font-weight: 600; color: #666; margin: 0;">Download</h4>
+                                <button class="toggle-view-btn" onclick="toggleBoxPlotView('download-boxplot')" title="Toggle table view">TABLE</button>
+                            </div>
+                            <div class="chart-view" id="download-boxplot-chart-view" style="margin-top: 8px;">
+                                <div id="live-download-boxplots"></div>
+                            </div>
+                            <div class="table-view" id="download-boxplot-table-view"></div>
+                        </div>
+                        <div>
+                            <div class="chart-header">
+                                <h4 style="font-size: 0.7rem; font-weight: 600; color: #666; margin: 0;">Upload</h4>
+                                <button class="toggle-view-btn" onclick="toggleBoxPlotView('upload-boxplot')" title="Toggle table view">TABLE</button>
+                            </div>
+                            <div class="chart-view" id="upload-boxplot-chart-view" style="margin-top: 8px;">
+                                <div id="live-upload-boxplots"></div>
+                            </div>
+                            <div class="table-view" id="upload-boxplot-table-view"></div>
+                        </div>
+                        <div>
+                            <div class="chart-header">
+                                <h4 style="font-size: 0.7rem; font-weight: 600; color: #666; margin: 0;">Latency</h4>
+                                <button class="toggle-view-btn" onclick="toggleBoxPlotView('latency-boxplot')" title="Toggle table view">TABLE</button>
+                            </div>
+                            <div class="chart-view" id="latency-boxplot-chart-view" style="margin-top: 8px;">
+                                <div id="live-latency-boxplots"></div>
+                                <h4 style="font-size: 0.7rem; font-weight: 600; margin-top: 16px; margin-bottom: 8px; color: #666;">Packet Loss</h4>
+                                <div id="live-packetloss-chart"></div>
+                            </div>
+                            <div class="table-view" id="latency-boxplot-table-view"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <hr style="border: none; border-top: 2px solid #E0E0E0; margin: 32px 0;">
+
+            <!-- SPEED MODE RESULTS -->
+            <section id="speed-results" class="metrics-section" style="display: none; margin-bottom: 24px; background: #FAFAFA; padding: 24px; border-radius: 8px;">
+                <h2 style="display: flex; align-items: center; gap: 12px;">
+                    Maximum Speed Test
+                    <span id="speed-status" class="status-badge" style="font-size: 0.75rem; font-weight: 500; padding: 4px 12px; border-radius: 12px; background: #E0E0E0; color: #666;">Pending</span>
+                </h2>
+
+                <div class="metrics-row">
+                    <div class="metric">
+                        <div class="metric-label">Download <span class="info-icon">ⓘ</span></div>
+                        <div>
+                            <span class="metric-value" id="speed-download-value">--</span>
+                            <span class="metric-unit">Mbps</span>
+                        </div>
+                        <div class="metric-sub" id="speed-download-connections">-- connections</div>
+                    </div>
+
+                    <div class="metric">
+                        <div class="metric-label">Upload <span class="info-icon">ⓘ</span></div>
+                        <div>
+                            <span class="metric-value" id="speed-upload-value">--</span>
+                            <span class="metric-unit">Mbps</span>
+                        </div>
+                        <div class="metric-sub" id="speed-upload-connections">-- connections</div>
+                    </div>
+
+                    <div class="metric">
+                        <div class="metric-label">Latency <span class="info-icon">ⓘ</span></div>
+                        <div>
+                            <span class="metric-value" id="speed-latency-value">--</span>
+                            <span class="metric-unit">ms</span>
+                        </div>
+                        <div class="metric-sub">idle median</div>
+                    </div>
+
+                    <div class="metric">
+                        <div class="metric-label">Packet Loss <span class="info-icon">ⓘ</span></div>
+                        <div>
+                            <span class="metric-value" id="speed-packet-loss-value">--</span>
+                            <span class="metric-unit">%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Speed Mode: Idle Latency & Packet Loss -->
+                <div style="margin-top: 24px;">
+                    <h3 style="font-size: 0.875rem; font-weight: 600; margin-bottom: 12px;">Idle Latency & Packet Loss</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                        <div>
+                            <h4 style="font-size: 0.7rem; font-weight: 600; margin-bottom: 8px; color: #666;">Idle Latency Distribution</h4>
+                            <div id="speed-latency-boxplots"></div>
+                        </div>
+                        <div>
+                            <h4 style="font-size: 0.7rem; font-weight: 600; margin-bottom: 8px; color: #666;">Packet Loss Details</h4>
+                            <div id="speed-packetloss-chart"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Speed Mode Charts -->
+                <div style="margin-top: 24px;">
+                    <h3 style="font-size: 0.875rem; font-weight: 600; margin-bottom: 12px;">Bandwidth Charts</h3>
+                    <div class="charts-container">
+                        <div class="chart-wrapper">
+                            <div class="chart-header">
+                                <div class="chart-title">Download</div>
+                            </div>
+                            <div class="chart-view">
+                                <canvas id="speed-download-chart"></canvas>
+                            </div>
+                        </div>
+                        <div class="chart-wrapper">
+                            <div class="chart-header">
+                                <div class="chart-title">Upload</div>
+                            </div>
+                            <div class="chart-view">
+                                <canvas id="speed-upload-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 16px; padding: 16px; background: #F5F5F5; border-radius: 4px;">
+                    <h3 style="font-size: 0.875rem; font-weight: 600; margin-bottom: 8px;">About Speed Mode</h3>
+                    <p style="font-size: 0.75rem; color: #666; margin: 0;">
+                        Speed mode uses multiple parallel connections to measure your connection's maximum capacity,
+                        similar to Ookla Speedtest. This shows the peak performance your connection can achieve
+                        under optimal conditions.
+                    </p>
+                </div>
+            </section>
+
+            <hr style="border: none; border-top: 2px solid #E0E0E0; margin: 32px 0;">
+
+            <!-- APPLICATION MODE RESULTS -->
+            <section id="application-results" class="metrics-section" style="display: none; margin-bottom: 24px; background: #FAFAFA; padding: 24px; border-radius: 8px;">
+                <h2 style="display: flex; align-items: center; gap: 12px;">
+                    Application Performance Tests
+                    <span id="application-status" class="status-badge" style="font-size: 0.75rem; font-weight: 500; padding: 4px 12px; border-radius: 12px; background: #E0E0E0; color: #666;">Pending</span>
+                </h2>
+
+                <!-- Streaming Test Results -->
+                <div id="app-streaming-results" style="display: none; margin-bottom: 16px; padding: 16px; background: #F5F5F5; border-radius: 4px;">
+                    <h3 style="font-size: 1rem; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                        Video Streaming
+                        <span id="app-streaming-status" class="status-badge" style="font-size: 0.7rem; font-weight: 500; padding: 3px 10px; border-radius: 10px; background: #E0E0E0; color: #666;"></span>
+                    </h3>
+                    <div class="metrics-row" style="grid-template-columns: repeat(4, 1fr);">
+                        <div class="metric">
+                            <div class="metric-label">Quality</div>
+                            <div>
+                                <span class="metric-value" style="font-size: 1.5rem;" id="app-streaming-quality">--</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Max Bitrate</div>
+                            <div>
+                                <span class="metric-value" style="font-size: 1.5rem;" id="app-streaming-bitrate">--</span>
+                                <span class="metric-unit">Mbps</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Startup</div>
+                            <div>
+                                <span class="metric-value" style="font-size: 1.5rem;" id="app-streaming-startup">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Rebuffers</div>
+                            <div>
+                                <span class="metric-value" style="font-size: 1.5rem;" id="app-streaming-rebuffers">--</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Streaming Test Charts -->
+                <div id="app-streaming-charts" style="display: none; margin-bottom: 16px;">
+                    <div class="charts-container">
+                        <div class="chart-wrapper">
+                            <div class="chart-header">
+                                <div class="chart-title">Achieved Bitrate</div>
+                            </div>
+                            <div class="chart-view">
+                                <canvas id="streaming-bitrate-chart"></canvas>
+                            </div>
+                        </div>
+                        <div class="chart-wrapper">
+                            <div class="chart-header">
+                                <div class="chart-title">Target Quality Level</div>
+                            </div>
+                            <div class="chart-view">
+                                <canvas id="streaming-quality-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gaming Test Results -->
+                <div id="app-gaming-results" style="display: none; margin-bottom: 16px; padding: 16px; background: #F5F5F5; border-radius: 4px;">
+                    <h3 style="font-size: 1rem; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                        Gaming Performance
+                        <span id="app-gaming-status" class="status-badge" style="font-size: 0.7rem; font-weight: 500; padding: 3px 10px; border-radius: 10px; background: #E0E0E0; color: #666;"></span>
+                    </h3>
+                    <div class="metrics-row" style="grid-template-columns: repeat(5, 1fr);">
+                        <div class="metric">
+                            <div class="metric-label">Score</div>
+                            <div>
+                                <span class="metric-value" style="font-size: 1.5rem;" id="app-gaming-score">--</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">P99 Latency</div>
+                            <div>
+                                <span class="metric-value" style="font-size: 1.5rem;" id="app-gaming-p99">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Min Latency</div>
+                            <div>
+                                <span class="metric-value" style="font-size: 1.5rem;" id="app-gaming-min">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Max Latency</div>
+                            <div>
+                                <span class="metric-value" style="font-size: 1.5rem;" id="app-gaming-max">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Jitter Spikes</div>
+                            <div>
+                                <span class="metric-value" style="font-size: 1.5rem;" id="app-gaming-spikes">--</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gaming Test Charts -->
+                <div id="app-gaming-charts" style="display: none; margin-bottom: 16px;">
+                    <div class="charts-container">
+                        <div class="chart-wrapper">
+                            <div class="chart-header">
+                                <div class="chart-title">Latency Over Time</div>
+                            </div>
+                            <div class="chart-view">
+                                <canvas id="gaming-latency-chart"></canvas>
+                            </div>
+                        </div>
+                        <div class="chart-wrapper">
+                            <div class="chart-header">
+                                <div class="chart-title">Jitter Variation</div>
+                            </div>
+                            <div class="chart-view">
+                                <canvas id="gaming-jitter-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Conference Test Results -->
+                <div id="app-conference-results" style="display: none; margin-bottom: 16px; padding: 16px; background: #F5F5F5; border-radius: 4px;">
+                    <h3 style="font-size: 1rem; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                        Video Conferencing
+                        <span id="app-conference-status" class="status-badge" style="font-size: 0.7rem; font-weight: 500; padding: 3px 10px; border-radius: 10px; background: #E0E0E0; color: #666;"></span>
+                    </h3>
+                    <div class="metrics-row" style="grid-template-columns: repeat(4, 1fr);">
+                        <div class="metric">
+                            <div class="metric-label">Score</div>
+                            <div>
+                                <span class="metric-value" id="app-conference-score">--</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Upload</div>
+                            <div>
+                                <span class="metric-value" id="app-conference-upload">--</span>
+                                <span class="metric-unit">Mbps</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Download</div>
+                            <div>
+                                <span class="metric-value" id="app-conference-download">--</span>
+                                <span class="metric-unit">Mbps</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Latency</div>
+                            <div>
+                                <span class="metric-value" id="app-conference-latency">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="metrics-row" style="grid-template-columns: repeat(4, 1fr); margin-top: 12px;">
+                        <div class="metric">
+                            <div class="metric-label">Jitter</div>
+                            <div>
+                                <span class="metric-value" id="app-conference-jitter">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Packet Loss</div>
+                            <div>
+                                <span class="metric-value" id="app-conference-packetloss">--</span>
+                                <span class="metric-unit">%</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Symmetry</div>
+                            <div>
+                                <span class="metric-value" id="app-conference-symmetry">--</span>
+                            </div>
+                        </div>
+                        <div class="metric" style="visibility: hidden;">
+                            <!-- Empty placeholder for alignment -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Conference Test Charts -->
+                <div id="app-conference-charts" style="display: none; margin-bottom: 16px;">
+                    <div class="charts-container">
+                        <div class="chart-wrapper">
+                            <div class="chart-header">
+                                <div class="chart-title">Upload (Bidirectional)</div>
+                            </div>
+                            <div class="chart-view">
+                                <canvas id="conference-upload-chart"></canvas>
+                            </div>
+                        </div>
+                        <div class="chart-wrapper">
+                            <div class="chart-header">
+                                <div class="chart-title">Download (Bidirectional)</div>
+                            </div>
+                            <div class="chart-view">
+                                <canvas id="conference-download-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VoIP Quality Test Results -->
+                <div id="app-voip-results" style="display: none; margin-bottom: 16px; padding: 16px; background: #F5F5F5; border-radius: 4px;">
+                    <h3 style="font-size: 1rem; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                        VoIP Call Quality
+                        <span id="app-voip-status" class="status-badge" style="font-size: 0.7rem; font-weight: 500; padding: 3px 10px; border-radius: 10px; background: #E0E0E0; color: #666;"></span>
+                    </h3>
+                    <div class="metrics-row" style="grid-template-columns: repeat(4, 1fr);">
+                        <div class="metric">
+                            <div class="metric-label">Score</div>
+                            <div>
+                                <span class="metric-value" id="app-voip-score">--</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">MOS</div>
+                            <div>
+                                <span class="metric-value" id="app-voip-mos">--</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">R-Factor</div>
+                            <div>
+                                <span class="metric-value" id="app-voip-rfactor">--</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">One-Way Delay</div>
+                            <div>
+                                <span class="metric-value" id="app-voip-delay">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="metrics-row" style="grid-template-columns: repeat(4, 1fr); margin-top: 12px;">
+                        <div class="metric">
+                            <div class="metric-label">Jitter</div>
+                            <div>
+                                <span class="metric-value" id="app-voip-jitter">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Packet Loss</div>
+                            <div>
+                                <span class="metric-value" id="app-voip-loss">--</span>
+                                <span class="metric-unit">%</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Call Setup</div>
+                            <div>
+                                <span class="metric-value" id="app-voip-setup">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                        <div class="metric" style="visibility: hidden;">
+                            <!-- Empty placeholder for alignment -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VoIP Test Charts -->
+                <div id="app-voip-charts" style="display: none; margin-bottom: 16px;">
+                    <div class="charts-container">
+                        <div class="chart-wrapper">
+                            <div class="chart-header">
+                                <div class="chart-title">One-Way Delay</div>
+                            </div>
+                            <div class="chart-view">
+                                <canvas id="voip-latency-chart"></canvas>
+                            </div>
+                        </div>
+                        <div class="chart-wrapper">
+                            <div class="chart-header">
+                                <div class="chart-title">Jitter Variation</div>
+                            </div>
+                            <div class="chart-view">
+                                <canvas id="voip-jitter-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Web Browsing Quality Test Results -->
+                <div id="app-browsing-results" style="display: none; margin-bottom: 16px; padding: 16px; background: #F5F5F5; border-radius: 4px;">
+                    <h3 style="font-size: 1rem; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                        Web Browsing Performance
+                        <span id="app-browsing-status" class="status-badge" style="font-size: 0.7rem; font-weight: 500; padding: 3px 10px; border-radius: 10px; background: #E0E0E0; color: #666;"></span>
+                    </h3>
+                    <div class="metrics-row" style="grid-template-columns: repeat(4, 1fr);">
+                        <div class="metric">
+                            <div class="metric-label">Score</div>
+                            <div>
+                                <span class="metric-value" id="app-browsing-score">--</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">LCP</div>
+                            <div>
+                                <span class="metric-value" id="app-browsing-lcp">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">TTFB</div>
+                            <div>
+                                <span class="metric-value" id="app-browsing-ttfb">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">FCP</div>
+                            <div>
+                                <span class="metric-value" id="app-browsing-fcp">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="metrics-row" style="grid-template-columns: repeat(4, 1fr); margin-top: 12px;">
+                        <div class="metric">
+                            <div class="metric-label">Page Load</div>
+                            <div>
+                                <span class="metric-value" id="app-browsing-load">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Interactive</div>
+                            <div>
+                                <span class="metric-value" id="app-browsing-interactive">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Connection</div>
+                            <div>
+                                <span class="metric-value" id="app-browsing-connection">--</span>
+                                <span class="metric-unit">ms</span>
+                            </div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Downloaded</div>
+                            <div>
+                                <span class="metric-value" id="app-browsing-bytes">--</span>
+                                <span class="metric-unit">MB</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Web Browsing Test Charts -->
+                <div id="app-browsing-charts" style="display: none; margin-bottom: 16px;">
+                    <div class="charts-container">
+                        <div class="chart-wrapper">
+                            <div class="chart-header">
+                                <div class="chart-title">Cumulative Page Load</div>
+                            </div>
+                            <div class="chart-view">
+                                <canvas id="browsing-pageload-chart"></canvas>
+                            </div>
+                        </div>
+                        <div class="chart-wrapper">
+                            <div class="chart-header">
+                                <div class="chart-title">Active Connections</div>
+                            </div>
+                            <div class="chart-view">
+                                <canvas id="browsing-connections-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+            </div><!-- End unified-results -->
+            </div><!-- End left-column -->
+        </div><!-- End container -->
+    </div>
+
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+    <script type="module">
+        import { QOEClient } from 'https://unpkg.com/@netprofile/qoe-js/dist/core.mjs';
+
+        // Global state for UI only
+        const state = {
+            charts: {},
+            stopRequested: false,
+            currentMode: '',
+            client: null,
+            results: {},
+            // Throttling for packet loss updates
+            lastPacketLossUpdate: 0
+        };
+
+        // Initialize Chart.js instances
+        function initCharts() {
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: { duration: 0 },
+                scales: {
+                    x: {
+                        type: 'linear',
+                        display: true,
+                        title: { display: true, text: 'Time (s)', font: { size: 10 }, color: '#666' },
+                        ticks: { font: { size: 9 }, color: '#666' },
+                        grid: { color: '#E0E0E0', lineWidth: 1 }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        display: true,
+                        title: { display: true, text: 'Mbps', font: { size: 10 }, color: '#666' },
+                        ticks: {
+                            font: { size: 9 },
+                            color: '#666',
+                            callback: function(value) { return value.toFixed(0); }
+                        },
+                        grid: { color: '#E0E0E0', lineWidth: 1 }
+                    }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { enabled: false }
+                }
+            };
+
+            // Quality mode charts
+            const ctxDownload = document.getElementById('download-chart').getContext('2d');
+            state.charts.download = new Chart(ctxDownload, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Download',
+                        data: [],
+                        borderColor: '#FF9966',
+                        backgroundColor: 'rgba(255, 153, 102, 0.2)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#FF9966',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 1,
+                    }]
+                },
+                options: chartOptions
+            });
+
+            const ctxUpload = document.getElementById('upload-chart').getContext('2d');
+            state.charts.upload = new Chart(ctxUpload, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Upload',
+                        data: [],
+                        borderColor: '#9966FF',
+                        backgroundColor: 'rgba(153, 102, 255, 0.2)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#9966FF',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 1,
+                    }]
+                },
+                options: chartOptions
+            });
+
+            // Speed mode charts
+            const ctxSpeedDownload = document.getElementById('speed-download-chart').getContext('2d');
+            state.charts.speedDownload = new Chart(ctxSpeedDownload, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Download',
+                        data: [],
+                        borderColor: '#FF9966',
+                        backgroundColor: 'rgba(255, 153, 102, 0.2)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#FF9966',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 1,
+                    }]
+                },
+                options: chartOptions
+            });
+
+            const ctxSpeedUpload = document.getElementById('speed-upload-chart').getContext('2d');
+            state.charts.speedUpload = new Chart(ctxSpeedUpload, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Upload',
+                        data: [],
+                        borderColor: '#9966FF',
+                        backgroundColor: 'rgba(153, 102, 255, 0.2)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#9966FF',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 1,
+                    }]
+                },
+                options: chartOptions
+            });
+        }
+
+        // UI update functions
+        function updateMetric(id, value, decimals = 1) {
+            const el = document.getElementById(id);
+            if (el && typeof value === 'number') {
+                el.textContent = value.toFixed(decimals);
+            } else if (el) {
+                el.textContent = value;
+            }
+        }
+
+        // Update latency box plots from library data
+        function updateRealTimeLatencyBoxPlots() {
+            const containerId = state.currentMode === 'speed' ? 'speed-latency-boxplots' : 'live-latency-boxplots';
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            let html = '';
+
+            // Idle latency
+            if (state.idleLatencySamples.length > 0) {
+                const latencies = state.idleLatencySamples.map(s => s.latency);
+                const stats = calculateStats(latencies);
+                const sampleCount = state.idleLatencySamples.length;
+                html += `
+                    <div class="box-plot-item">
+                        <div class="box-plot-label">Idle Latency (${sampleCount} samples)</div>
+                        <div class="box-plot-stats">
+                            Min: ${stats.min.toFixed(2)} ms |
+                            Q1: ${stats.p25.toFixed(2)} ms |
+                            Median: ${stats.p50.toFixed(2)} ms |
+                            Q3: ${stats.p75.toFixed(2)} ms |
+                            Max: ${stats.max.toFixed(2)} ms
+                        </div>
+                        ${createBoxPlot(stats, state.idleLatencySamples.map(s => ({ latency: s.latency })), 'latency')}
+                    </div>
+                `;
+            }
+
+            // Download loaded latency (only for Quality mode)
+            if (state.currentMode === 'quality' && state.downloadLatencySamples.length > 0) {
+                const latencies = state.downloadLatencySamples.map(s => s.latency);
+                const stats = calculateStats(latencies);
+                const sampleCount = state.downloadLatencySamples.length;
+                html += `
+                    <div class="box-plot-item">
+                        <div class="box-plot-label">Download Loaded Latency (${sampleCount} samples)</div>
+                        <div class="box-plot-stats">
+                            Min: ${stats.min.toFixed(2)} ms |
+                            Q1: ${stats.p25.toFixed(2)} ms |
+                            Median: ${stats.p50.toFixed(2)} ms |
+                            Q3: ${stats.p75.toFixed(2)} ms |
+                            Max: ${stats.max.toFixed(2)} ms
+                        </div>
+                        ${createBoxPlot(stats, state.downloadLatencySamples.map(s => ({ latency: s.latency })), 'latency')}
+                    </div>
+                `;
+            }
+
+            // Upload loaded latency (only for Quality mode)
+            if (state.currentMode === 'quality' && state.uploadLatencySamples.length > 0) {
+                const latencies = state.uploadLatencySamples.map(s => s.latency);
+                const stats = calculateStats(latencies);
+                const sampleCount = state.uploadLatencySamples.length;
+                html += `
+                    <div class="box-plot-item">
+                        <div class="box-plot-label">Upload Loaded Latency (${sampleCount} samples)</div>
+                        <div class="box-plot-stats">
+                            Min: ${stats.min.toFixed(2)} ms |
+                            Q1: ${stats.p25.toFixed(2)} ms |
+                            Median: ${stats.p50.toFixed(2)} ms |
+                            Q3: ${stats.p75.toFixed(2)} ms |
+                            Max: ${stats.max.toFixed(2)} ms
+                        </div>
+                        ${createBoxPlot(stats, state.uploadLatencySamples.map(s => ({ latency: s.latency })), 'latency')}
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function updateChart(chart, timestamp, bandwidth) {
+            const chartData = chart.data.datasets[0].data;
+            chartData.push({
+                x: timestamp / 1000,  // Convert ms to seconds
+                y: bandwidth / 1_000_000  // Convert bps to Mbps
+            });
+            chart.update('none');
+        }
+
+        function clearChart(chart) {
+            chart.data.datasets[0].data = [];
+            chart.update('none');
+        }
+
+        // Update packet loss visualization
+        // Update packet loss progress in real-time (throttled to prevent flickering)
+        function updatePacketLossProgress(currentTest, percentage) {
+            // Throttle updates to max once every 100ms to prevent flickering
+            const now = performance.now();
+            if (now - state.lastPacketLossUpdate < 100) {
+                return;
+            }
+            state.lastPacketLossUpdate = now;
+
+            // Parse "Sent X/Y packets" or "Received X/Y packets"
+            const match = currentTest.match(/(\w+)\s+(\d+)\/(\d+)\s+packets/);
+            if (!match) return;
+
+            const [_, action, current, total] = match;
+            const isSending = action === 'Sent';
+
+            // Determine which container to update
+            const containerId = state.currentMode === 'speed' ? 'speed-packetloss-chart' : 'live-packetloss-chart';
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            const currentNum = parseInt(current);
+            const totalNum = parseInt(total);
+            const percent = totalNum > 0 ? (currentNum / totalNum * 100).toFixed(1) : 0;
+
+            let html = `
+                <div style="padding: 1rem;">
+                    <h3 style="margin: 0 0 1rem 0; font-size: 0.9rem; color: #666;">
+                        ${isSending ? 'Sending' : 'Receiving'} Packets
+                    </h3>
+                    <div style="background: #f5f5f5; border-radius: 8px; overflow: hidden; height: 30px; position: relative;">
+                        <div style="background: linear-gradient(90deg, #4CAF50, #66BB6A); height: 100%; width: ${percent}%; transition: width 0.3s ease;"></div>
+                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-weight: bold; color: #333;">
+                            ${currentNum} / ${totalNum} (${percent}%)
+                        </div>
+                    </div>
+                    <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #666; text-align: center;">
+                        ${isSending ? 'Transmitting test packets...' : 'Verifying received packets...'}
+                    </div>
+                </div>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        function updatePacketLossChart(packetLoss, containerId) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            const lostPercent = packetLoss.lossPercent || 0;
+            const receivedPercent = 100 - lostPercent;
+
+            let html = `
+                <div style="margin-bottom: 1rem;">
+                    <div style="display: flex; align-items: center; margin-bottom: 0.5rem;">
+                        <div style="flex: 1; background: #E0E0E0; height: 30px; border-radius: 4px; overflow: hidden; display: flex;">
+                            <div style="background: #4CAF50; width: ${receivedPercent}%; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: bold;">
+                                ${receivedPercent.toFixed(1)}% Received
+                            </div>
+                            ${lostPercent > 0 ? `<div style="background: #f44336; width: ${lostPercent}%; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: bold;">
+                                ${lostPercent.toFixed(1)}% Lost
+                            </div>` : ''}
+                        </div>
+                    </div>
+                    <div style="font-size: 13px; color: #666;">
+                        Sent: ${packetLoss.sent} | Received: ${packetLoss.received} | Lost: ${packetLoss.sent - packetLoss.received}
+                    </div>
+                </div>
+            `;
+
+            if (packetLoss.lostSequences && packetLoss.lostSequences.length > 0) {
+                html += `
+                    <div style="margin-top: 1rem; font-size: 12px;">
+                        <strong>Lost packet sequences:</strong>
+                        <div style="max-height: 100px; overflow-y: auto; margin-top: 0.5rem; padding: 0.5rem; background: #f5f5f5; border-radius: 4px; font-family: monospace;">
+                            ${packetLoss.lostSequences.join(', ')}
+                        </div>
+                    </div>
+                `;
+            } else {
+                html += `<div style="color: #4CAF50; font-weight: bold; margin-top: 0.5rem;">✓ No packets lost!</div>`;
+            }
+
+            container.innerHTML = html;
+        }
+
+        // Box plot visualization functions
+        function createBoxPlot(stats, samples = [], type = 'download') {
+            // For latency, values are already in ms; for bandwidth, convert from bps to Mbps
+            const scaleFactor = type === 'latency' ? 1 : 1_000_000;
+
+            const min = stats.min / scaleFactor;
+            const q1 = stats.p25 / scaleFactor;
+            const median = stats.p50 / scaleFactor;
+            const q3 = stats.p75 / scaleFactor;
+            const max = stats.max / scaleFactor;
+
+            const range = max - min;
+            const padding = range * 0.1;
+            const scale = max + padding;
+
+            const minPos = (min / scale) * 100;
+            const maxPos = (max / scale) * 100;
+            const q1Pos = (q1 / scale) * 100;
+            const q3Pos = (q3 / scale) * 100;
+            const medianPos = (median / scale) * 100;
+
+            const boxClass = type === 'upload' ? 'upload' : '';
+            const medianClass = type === 'upload' ? 'upload' : '';
+            const pointClass = type === 'upload' ? 'upload' : '';
+
+            // Determine unit based on type
+            const unit = type === 'latency' ? 'ms' : 'Mbps';
+
+            // Generate scatter points for actual data
+            let pointsHtml = '';
+            if (samples && samples.length > 0) {
+                pointsHtml = '<div class="box-plot-points">';
+                samples.forEach(sample => {
+                    const value = (sample.bandwidth || sample.latency || 0) / scaleFactor;
+                    const pos = (value / scale) * 100;
+                    pointsHtml += `<div class="box-plot-point ${pointClass}" style="left: ${pos}%;"></div>`;
+                });
+                pointsHtml += '</div>';
+            }
+
+            // Generate x-axis ticks and labels
+            const numTicks = 5;
+            let xAxisHtml = '<div style="position: relative; margin-top: 4px; height: 16px; border-top: 1px solid #E0E0E0;">';
+            for (let i = 0; i < numTicks; i++) {
+                const percent = (i / (numTicks - 1)) * 100;
+                const value = (scale * i / (numTicks - 1)).toFixed(1);
+                xAxisHtml += `
+                    <div style="position: absolute; left: ${percent}%; transform: translateX(-50%);">
+                        <div style="width: 1px; height: 4px; background: #999; margin: 0 auto;"></div>
+                        <div style="font-size: 0.5rem; color: #999; margin-top: 2px; white-space: nowrap;">${value}</div>
+                    </div>
+                `;
+            }
+            xAxisHtml += '</div>';
+            xAxisHtml += `<div style="text-align: center; font-size: 0.5rem; color: #666; margin-top: 2px;">${unit}</div>`;
+
+            return `
+                <div class="box-plot-viz">
+                    <div class="box-plot-range" style="left: ${minPos}%; width: ${maxPos - minPos}%;"></div>
+                    <div class="box-plot-whisker" style="left: ${minPos}%;"></div>
+                    <div class="box-plot-whisker" style="left: ${maxPos}%;"></div>
+                    <div class="box-plot-box ${boxClass}" style="left: ${q1Pos}%; width: ${q3Pos - q1Pos}%;"></div>
+                    <div class="box-plot-median ${medianClass}" style="left: ${medianPos}%;"></div>
+                    ${pointsHtml}
+                </div>
+                ${xAxisHtml}
+            `;
+        }
+
+        function updateLiveBoxPlots(testsBySize, type) {
+            console.log('[updateLiveBoxPlots]', type, 'testsBySize:', testsBySize);
+
+            const containerId = type === 'download' ? 'live-download-boxplots' :
+                                type === 'upload' ? 'live-upload-boxplots' : 'live-latency-boxplots';
+            const container = document.getElementById(containerId);
+
+            if (!container) {
+                console.error('[updateLiveBoxPlots] Container not found:', containerId);
+                return;
+            }
+
+            let html = '';
+            testsBySize.forEach(test => {
+                const stats = test.stats;
+                const sampleCount = test.samples ? test.samples.length : 0;
+                const typeLabel = type.charAt(0).toUpperCase() + type.slice(1);
+                html += `
+                    <div class="box-plot-item">
+                        <div class="box-plot-label">${test.label} ${typeLabel} (${sampleCount} samples)</div>
+                        <div class="box-plot-stats">
+                            Min: ${(stats.min / 1_000_000).toFixed(2)} Mbps |
+                            Q1: ${(stats.p25 / 1_000_000).toFixed(2)} Mbps |
+                            Median: ${(stats.p50 / 1_000_000).toFixed(2)} Mbps |
+                            Q3: ${(stats.p75 / 1_000_000).toFixed(2)} Mbps |
+                            Max: ${(stats.max / 1_000_000).toFixed(2)} Mbps
+                        </div>
+                        ${createBoxPlot(stats, test.samples, type)}
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function updateLatencyBoxPlots(containerId = 'live-latency-boxplots', mode = 'quality') {
+            console.log('[updateLatencyBoxPlots]', containerId, mode, 'state.results:', state.results);
+
+            const container = document.getElementById(containerId);
+            if (!container) {
+                console.error('[updateLatencyBoxPlots] Container not found:', containerId);
+                return;
+            }
+            let html = '';
+
+            // Idle latency (shown in both Quality and Speed modes)
+            if (state.results.idleLatency && state.results.idleLatency.samples) {
+                const latencies = state.results.idleLatency.samples.map(s => s.latency);
+                const stats = calculateStats(latencies);
+                const sampleCount = state.results.idleLatency.samples.length;
+                html += `
+                    <div class="box-plot-item">
+                        <div class="box-plot-label">Idle Latency (${sampleCount} samples)</div>
+                        <div class="box-plot-stats">
+                            Min: ${stats.min.toFixed(2)} ms |
+                            Q1: ${stats.p25.toFixed(2)} ms |
+                            Median: ${stats.p50.toFixed(2)} ms |
+                            Q3: ${stats.p75.toFixed(2)} ms |
+                            Max: ${stats.max.toFixed(2)} ms
+                        </div>
+                        ${createBoxPlot(stats, state.results.idleLatency.samples.map(s => ({ latency: s.latency })), 'latency')}
+                    </div>
+                `;
+            }
+
+            // Download loaded latency (ONLY for Quality mode)
+            if (mode === 'quality' && state.results.downloadLatency && state.results.downloadLatency.samples) {
+                const latencies = state.results.downloadLatency.samples.map(s => s.latency);
+                const stats = calculateStats(latencies);
+                const sampleCount = state.results.downloadLatency.samples.length;
+                html += `
+                    <div class="box-plot-item">
+                        <div class="box-plot-label">Download Loaded Latency (${sampleCount} samples)</div>
+                        <div class="box-plot-stats">
+                            Min: ${stats.min.toFixed(2)} ms |
+                            Q1: ${stats.p25.toFixed(2)} ms |
+                            Median: ${stats.p50.toFixed(2)} ms |
+                            Q3: ${stats.p75.toFixed(2)} ms |
+                            Max: ${stats.max.toFixed(2)} ms
+                        </div>
+                        ${createBoxPlot(stats, state.results.downloadLatency.samples.map(s => ({ latency: s.latency })), 'latency')}
+                    </div>
+                `;
+            }
+
+            // Upload loaded latency (ONLY for Quality mode)
+            if (mode === 'quality' && state.results.uploadLatency && state.results.uploadLatency.samples) {
+                const latencies = state.results.uploadLatency.samples.map(s => s.latency);
+                const stats = calculateStats(latencies);
+                const sampleCount = state.results.uploadLatency.samples.length;
+                html += `
+                    <div class="box-plot-item">
+                        <div class="box-plot-label">Upload Loaded Latency (${sampleCount} samples)</div>
+                        <div class="box-plot-stats">
+                            Min: ${stats.min.toFixed(2)} ms |
+                            Q1: ${stats.p25.toFixed(2)} ms |
+                            Median: ${stats.p50.toFixed(2)} ms |
+                            Q3: ${stats.p75.toFixed(2)} ms |
+                            Max: ${stats.max.toFixed(2)} ms
+                        </div>
+                        ${createBoxPlot(stats, state.results.uploadLatency.samples.map(s => ({ latency: s.latency })), 'latency')}
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        // Start test using library
+        async function startTest() {
+            const selectedModes = [];
+            if (document.getElementById('select-quality')?.checked) selectedModes.push('quality');
+            if (document.getElementById('select-speed')?.checked) selectedModes.push('speed');
+            if (document.getElementById('select-application')?.checked) selectedModes.push('application');
+
+            if (selectedModes.length === 0) {
+                alert('Please select at least one test mode');
+                return;
+            }
+
+            // Reset UI
+            state.results = {};
+            state.stopRequested = false;
+
+            // Clear real-time sample tracking
+            state.downloadSamplesBySize.clear();
+            state.uploadSamplesBySize.clear();
+            state.lastDownloadSize = null;
+            state.lastUploadSize = null;
+            state.idleLatencySamples = [];
+            state.downloadLatencySamples = [];
+            state.uploadLatencySamples = [];
+            state.currentLatencyPhase = 'idle';
+
+            // Clear charts
+            if (state.charts.download) clearChart(state.charts.download);
+            if (state.charts.upload) clearChart(state.charts.upload);
+            if (state.charts.speedDownload) clearChart(state.charts.speedDownload);
+            if (state.charts.speedUpload) clearChart(state.charts.speedUpload);
+
+            // Create QOE client
+            state.client = new QOEClient();
+
+            // Wire up real-time events to UI
+            state.client.on('progress', (event) => {
+                const statusEl = document.getElementById('status');
+                if (statusEl) {
+                    statusEl.textContent = event.currentPhase || 'Running...';
+                }
+
+                // Track which latency phase we're in for Quality mode
+                if (state.currentMode === 'quality') {
+                    const phase = event.currentPhase.toLowerCase();
+                    const oldPhase = state.currentLatencyPhase;
+                    if (phase.includes('idle latency')) {
+                        state.currentLatencyPhase = 'idle';
+                    } else if (phase.includes('download')) {
+                        state.currentLatencyPhase = 'download';
+                    } else if (phase.includes('upload')) {
+                        state.currentLatencyPhase = 'upload';
+                    } else if (phase.includes('packet loss')) {
+                        state.currentLatencyPhase = 'none';
+                    }
+
+                    if (oldPhase !== state.currentLatencyPhase) {
+                        console.log('[Latency Phase Changed]', oldPhase, '->', state.currentLatencyPhase);
+                    }
+                }
+
+                // Update packet loss progress in real-time
+                if (event.currentPhase === 'Packet Loss Test' && event.currentTest) {
+                    updatePacketLossProgress(event.currentTest, event.percentage || 0);
+                }
+            });
+
+            state.client.on('sample', (event) => {
+                const isSpeedMode = state.currentMode === 'speed';
+                console.log('[Sample Event]', event.sampleType, event.sample);
+
+                if (event.sampleType === 'download') {
+                    const chart = isSpeedMode ? state.charts.speedDownload : state.charts.download;
+                    updateChart(chart, event.sample.timestamp, event.sample.bandwidth);
+
+                    const metricId = isSpeedMode ? 'speed-download-value' : 'quality-download-value';
+                    updateMetric(metricId, event.sample.bandwidth / 1_000_000, 1);
+
+                    // Track samples by size for real-time box plots (Quality mode only)
+                    if (state.currentMode === 'quality') {
+                        const size = event.sample.size;
+
+                        // Add sample to current size group
+                        if (!state.downloadSamplesBySize.has(size)) {
+                            state.downloadSamplesBySize.set(size, {
+                                samples: [],
+                                label: formatBytes(size)
+                            });
+                        }
+                        state.downloadSamplesBySize.get(size).samples.push(event.sample);
+                        state.lastDownloadSize = size;
+
+                        // Update box plot immediately with new sample
+                        updateRealTimeBoxPlots('download');
+                    }
+                }
+                else if (event.sampleType === 'upload') {
+                    const chart = isSpeedMode ? state.charts.speedUpload : state.charts.upload;
+                    updateChart(chart, event.sample.timestamp, event.sample.bandwidth);
+
+                    const metricId = isSpeedMode ? 'speed-upload-value' : 'quality-upload-value';
+                    updateMetric(metricId, event.sample.bandwidth / 1_000_000, 1);
+
+                    // Track samples by size for real-time box plots (Quality mode only)
+                    if (state.currentMode === 'quality') {
+                        const size = event.sample.size;
+
+                        // Add sample to current size group
+                        if (!state.uploadSamplesBySize.has(size)) {
+                            state.uploadSamplesBySize.set(size, {
+                                samples: [],
+                                label: formatBytes(size)
+                            });
+                        }
+                        state.uploadSamplesBySize.get(size).samples.push(event.sample);
+                        state.lastUploadSize = size;
+
+                        // Update box plot immediately with new sample
+                        updateRealTimeBoxPlots('upload');
+                    }
+                }
+                else if (event.sampleType === 'latency') {
+                    // Update latency metric
+                    const metricId = isSpeedMode ? 'speed-latency-value' : 'quality-latency-value';
+                    updateMetric(metricId, event.sample.latency, 1);
+
+                    // Track latency samples for real-time box plots (Quality mode only)
+                    if (state.currentMode === 'quality') {
+                        // Determine which latency array to update based on current phase
+                        if (state.currentLatencyPhase === 'idle') {
+                            state.idleLatencySamples.push(event.sample);
+                            console.log('[Latency] Idle sample:', state.idleLatencySamples.length);
+                        } else if (state.currentLatencyPhase === 'download') {
+                            state.downloadLatencySamples.push(event.sample);
+                            console.log('[Latency] Download loaded sample:', state.downloadLatencySamples.length);
+                        } else if (state.currentLatencyPhase === 'upload') {
+                            state.uploadLatencySamples.push(event.sample);
+                            console.log('[Latency] Upload loaded sample:', state.uploadLatencySamples.length);
+                        }
+
+                        // Update latency box plots immediately
+                        updateRealTimeLatencyBoxPlots();
+                    }
+                }
+            });
+
+            state.client.on('complete', (event) => {
+                const results = event.results;
+                const isSpeedMode = event.testMode === 'speed';
+
+                console.log('[Complete Event]', event.testMode, results);
+
+                // Store results
+                state.results = results;
+
+                if (event.testMode === 'quality') {
+                    // Update all Quality mode metrics
+                    updateMetric('quality-download-value', results.download.bandwidthMbps, 1);
+                    updateMetric('quality-upload-value', results.upload.bandwidthMbps, 1);
+                    updateMetric('quality-latency-value', results.idleLatency.median, 1);
+
+                    if (results.bufferbloat !== undefined) {
+                        updateMetric('quality-bufferbloat-value', results.bufferbloat, 1);
+                    }
+
+                    if (results.qualityScore !== undefined) {
+                        updateMetric('quality-score-value', results.qualityScore, 0);
+                    }
+
+                    // Update activity ratings (calculated by library)
+                    if (results.activityRatings) {
+                        updateMetric('quality-video-rating', results.activityRatings.videoStreaming, 0);
+                        updateMetric('quality-gaming-rating', results.activityRatings.gaming, 0);
+                        updateMetric('quality-chat-rating', results.activityRatings.videoChat, 0);
+                    }
+
+                    // Update packet loss chart
+                    updatePacketLossChart(results.packetLoss, 'live-packetloss-chart');
+
+                    // Final update of box plots (catches last size group)
+                    if (state.downloadSamplesBySize.size > 0) {
+                        updateRealTimeBoxPlots('download');
+                    }
+                    if (state.uploadSamplesBySize.size > 0) {
+                        updateRealTimeBoxPlots('upload');
+                    }
+
+                    // Final update of latency box plots
+                    updateRealTimeLatencyBoxPlots();
+                }
+                else if (event.testMode === 'speed') {
+                    // Update all Speed mode metrics
+                    updateMetric('speed-download-value', results.download.bandwidthMbps, 1);
+                    updateMetric('speed-upload-value', results.upload.bandwidthMbps, 1);
+                    updateMetric('speed-latency-value', results.idleLatency.median, 1);
+                    updateMetric('speed-packet-loss-value', results.packetLoss.lossPercent, 2);
+
+                    // Update packet loss chart
+                    updatePacketLossChart(results.packetLoss, 'speed-packetloss-chart');
+
+                    // Final update of latency box plots (speed mode only shows idle latency)
+                    updateRealTimeLatencyBoxPlots();
+                }
+                else if (event.testMode === 'application') {
+                    // Application tests completed
+                    const resultsSection = document.getElementById('application-results');
+                    if (resultsSection) {
+                        resultsSection.innerHTML = '<div style="padding: 1rem; color: #666;">Application tests not yet implemented in library.</div>';
+                    }
+                }
+
+                // Re-enable start button
+                const startBtn = document.getElementById('start-test-btn');
+                if (startBtn) {
+                    startBtn.disabled = false;
+                    startBtn.textContent = 'Start Test';
+                }
+            });
+
+            state.client.on('error', (event) => {
+                console.error('Test error:', event.error);
+                alert(`Test failed: ${event.error.message}`);
+
+                // Re-enable start button
+                const startBtn = document.getElementById('start-test-btn');
+                if (startBtn) {
+                    startBtn.disabled = false;
+                    startBtn.textContent = 'Start Test';
+                }
+            });
+
+            // Disable start button during test
+            const startBtn = document.getElementById('start-test-btn');
+            if (startBtn) {
+                startBtn.disabled = true;
+                startBtn.textContent = 'Running...';
+            }
+
+            // Run selected tests
+            try {
+                for (const mode of selectedModes) {
+                    if (state.stopRequested) break;
+
+                    state.currentMode = mode;
+
+                    // Show the appropriate results section when test starts
+                    if (mode === 'quality') {
+                        const resultsSection = document.getElementById('quality-results');
+                        if (resultsSection) resultsSection.style.display = 'block';
+
+                        await state.client.runQualityTest();
+                    }
+                    else if (mode === 'speed') {
+                        const resultsSection = document.getElementById('speed-results');
+                        if (resultsSection) resultsSection.style.display = 'block';
+
+                        await state.client.runSpeedTest();
+                    }
+                    else if (mode === 'application') {
+                        const resultsSection = document.getElementById('application-results');
+                        if (resultsSection) resultsSection.style.display = 'block';
+
+                        await state.client.runApplicationTest();
+                    }
+                }
+
+                // Update status
+                const statusEl = document.getElementById('status');
+                if (statusEl) {
+                    statusEl.textContent = 'All tests complete';
+                }
+
+            } catch (error) {
+                console.error('Test error:', error);
+                alert(`Test failed: ${error.message}`);
+            } finally {
+                // Re-enable start button
+                if (startBtn) {
+                    startBtn.disabled = false;
+                    startBtn.textContent = 'Start Test';
+                }
+            }
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+
+            // Wire up start buttons (both main and top)
+            const startBtn = document.getElementById('start-test-btn');
+            if (startBtn) {
+                startBtn.addEventListener('click', startTest);
+            }
+
+            const topStartBtn = document.getElementById('top-start-btn');
+            if (topStartBtn) {
+                topStartBtn.addEventListener('click', startTest);
+            }
+
+            // Wire up stop button
+            const stopBtn = document.getElementById('stop-btn');
+            if (stopBtn) {
+                stopBtn.addEventListener('click', () => {
+                    state.stopRequested = true;
+                    if (state.client) {
+                        state.client.stop();
+                    }
+                });
+            }
+
+            // Wire up back button (if needed)
+            const backBtn = document.getElementById('top-back-btn');
+            if (backBtn) {
+                backBtn.addEventListener('click', () => {
+                    // Reset to mode selection view
+                    location.reload();
+                });
+            }
+
+            // Pause button (not implemented yet, just disable it)
+            const pauseBtn = document.getElementById('top-pause-btn');
+            if (pauseBtn) {
+                pauseBtn.disabled = true;
+            }
+        });
+    </script>
+</body>
+</html>

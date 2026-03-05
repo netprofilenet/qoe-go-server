@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QOE Network Quality Charts</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .file-input {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .file-input input {
+            display: none;
+        }
+
+        .file-input label {
+            background: white;
+            color: #667eea;
+            padding: 15px 30px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: 600;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+        }
+
+        .file-input label:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0,0,0,0.3);
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(600px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .chart-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        .chart-card h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 400px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-box {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        #loadingMessage {
+            text-align: center;
+            color: white;
+            font-size: 1.2em;
+            margin: 50px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Network Quality Visualization</h1>
+
+        <div class="file-input">
+            <input type="file" id="fileInput" accept=".json">
+            <label for="fileInput">📁 Load Chart Data (JSON)</label>
+        </div>
+
+        <div id="loadingMessage" class="hidden">Loading charts...</div>
+
+        <div id="chartsContainer" class="hidden">
+            <div class="charts-grid">
+                <!-- Bandwidth Chart -->
+                <div class="chart-card" style="grid-column: 1 / -1;">
+                    <h2>Download & Upload Bandwidth Over Time</h2>
+                    <div class="chart-container">
+                        <canvas id="bandwidthChart"></canvas>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">Download (90th percentile)</div>
+                            <div class="stat-value" id="downloadStat">-</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Upload (90th percentile)</div>
+                            <div class="stat-value" id="uploadStat">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Latency Chart -->
+                <div class="chart-card" style="grid-column: 1 / -1;">
+                    <h2>Latency Over Time (Idle vs Loaded)</h2>
+                    <div class="chart-container">
+                        <canvas id="latencyChart"></canvas>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">Idle Latency (median)</div>
+                            <div class="stat-value" id="idleLatencyStat">-</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Loaded Latency (median)</div>
+                            <div class="stat-value" id="loadedLatencyStat">-</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Bufferbloat</div>
+                            <div class="stat-value" id="bufferbloatStat" style="color: #e74c3c;">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bandwidth Box Plots -->
+                <div class="chart-card">
+                    <h2>Download Distribution</h2>
+                    <div class="chart-container">
+                        <canvas id="downloadBoxPlot"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <h2>Upload Distribution</h2>
+                    <div class="chart-container">
+                        <canvas id="uploadBoxPlot"></canvas>
+                    </div>
+                </div>
+
+                <!-- Packet Loss Chart -->
+                <div class="chart-card" style="grid-column: 1 / -1;">
+                    <h2>Packet Loss Visualization</h2>
+                    <div class="chart-container">
+                        <canvas id="packetLossChart"></canvas>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">Packet Loss</div>
+                            <div class="stat-value" id="packetLossStat">-</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Average RTT</div>
+                            <div class="stat-value" id="avgRttStat">-</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                try {
+                    const data = JSON.parse(event.target.result);
+                    displayCharts(data);
+                } catch (err) {
+                    alert('Error parsing JSON file: ' + err.message);
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        function displayCharts(data) {
+            document.getElementById('loadingMessage').classList.remove('hidden');
+            document.getElementById('chartsContainer').classList.add('hidden');
+
+            setTimeout(() => {
+                createBandwidthChart(data);
+                createLatencyChart(data);
+                createBoxPlots(data);
+                createPacketLossChart(data);
+                updateStats(data);
+
+                document.getElementById('loadingMessage').classList.add('hidden');
+                document.getElementById('chartsContainer').classList.remove('hidden');
+            }, 100);
+        }
+
+        function createBandwidthChart(data) {
+            const ctx = document.getElementById('bandwidthChart');
+            const download = data.bandwidth_chart.download;
+            const upload = data.bandwidth_chart.upload;
+
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Download',
+                        data: download.time_seconds.map((t, i) => ({
+                            x: t,
+                            y: download.bandwidth_mbps[i]
+                        })),
+                        borderColor: '#2ecc71',
+                        backgroundColor: 'rgba(46, 204, 113, 0.1)',
+                        borderWidth: 3,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }, {
+                        label: 'Upload',
+                        data: upload.time_seconds.map((t, i) => ({
+                            x: t,
+                            y: upload.bandwidth_mbps[i]
+                        })),
+                        borderColor: '#3498db',
+                        backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                        borderWidth: 3,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true, position: 'top' },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => `${context.dataset.label}: ${context.parsed.y.toFixed(2)} Mbps`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            title: { display: true, text: 'Time (seconds)', font: { size: 14 } },
+                            grid: { color: 'rgba(0,0,0,0.05)' }
+                        },
+                        y: {
+                            title: { display: true, text: 'Bandwidth (Mbps)', font: { size: 14 } },
+                            grid: { color: 'rgba(0,0,0,0.05)' },
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        function createLatencyChart(data) {
+            const ctx = document.getElementById('latencyChart');
+            const latency = data.latency_chart;
+
+            const idleData = [];
+            const loadedData = [];
+
+            latency.time_seconds.forEach((t, i) => {
+                const point = { x: t, y: latency.latency_ms[i] };
+                if (latency.is_loaded[i]) {
+                    loadedData.push(point);
+                } else {
+                    idleData.push(point);
+                }
+            });
+
+            new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'Idle Latency',
+                        data: idleData,
+                        backgroundColor: '#2ecc71',
+                        borderColor: '#27ae60',
+                        pointRadius: 5
+                    }, {
+                        label: 'Loaded Latency',
+                        data: loadedData,
+                        backgroundColor: '#e74c3c',
+                        borderColor: '#c0392b',
+                        pointRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true, position: 'top' },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => `${context.dataset.label}: ${context.parsed.y.toFixed(2)} ms`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            title: { display: true, text: 'Time (seconds)', font: { size: 14 } }
+                        },
+                        y: {
+                            title: { display: true, text: 'Latency (ms)', font: { size: 14 } },
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        function createBoxPlots(data) {
+            const downloadCtx = document.getElementById('downloadBoxPlot');
+            const uploadCtx = document.getElementById('uploadBoxPlot');
+
+            const downloadBox = data.bandwidth_chart.download.box_plot;
+            const uploadBox = data.bandwidth_chart.upload.box_plot;
+
+            createBoxPlotChart(downloadCtx, downloadBox, '#2ecc71', 'Download');
+            createBoxPlotChart(uploadCtx, uploadBox, '#3498db', 'Upload');
+        }
+
+        function createBoxPlotChart(ctx, boxData, color, label) {
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: [''],
+                    datasets: [{
+                        label: 'Min',
+                        data: [boxData.min],
+                        backgroundColor: 'rgba(149, 165, 166, 0.5)'
+                    }, {
+                        label: 'Q1',
+                        data: [boxData.q1],
+                        backgroundColor: `${color}60`
+                    }, {
+                        label: 'Median',
+                        data: [boxData.median],
+                        backgroundColor: color
+                    }, {
+                        label: 'Q3',
+                        data: [boxData.q3],
+                        backgroundColor: `${color}60`
+                    }, {
+                        label: 'Max',
+                        data: [boxData.max],
+                        backgroundColor: 'rgba(149, 165, 166, 0.5)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true },
+                        title: { display: true, text: `${label} Box Plot (Mbps)` }
+                    },
+                    scales: {
+                        y: {
+                            title: { display: true, text: 'Bandwidth (Mbps)' },
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        function createPacketLossChart(data) {
+            const ctx = document.getElementById('packetLossChart');
+            const packets = data.packet_loss_chart;
+
+            const receivedData = [];
+            const lostData = [];
+
+            packets.sequences.forEach((seq, i) => {
+                const point = { x: seq, y: packets.rtt_ms[i] || 0 };
+                if (packets.rtt_ms[i] !== null) {
+                    receivedData.push(point);
+                } else {
+                    lostData.push({ x: seq, y: 0 });
+                }
+            });
+
+            new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'Received',
+                        data: receivedData,
+                        backgroundColor: '#2ecc71',
+                        pointRadius: 4
+                    }, {
+                        label: 'Lost',
+                        data: lostData,
+                        backgroundColor: '#e74c3c',
+                        pointRadius: 6,
+                        pointStyle: 'cross'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => {
+                                    if (context.dataset.label === 'Lost') {
+                                        return 'Lost packet';
+                                    }
+                                    return `RTT: ${context.parsed.y.toFixed(2)} ms`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Packet Sequence' }
+                        },
+                        y: {
+                            title: { display: true, text: 'RTT (ms)' },
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateStats(data) {
+            const download = data.bandwidth_chart.download;
+            const upload = data.bandwidth_chart.upload;
+            const latency = data.latency_chart;
+            const packetLoss = data.packet_loss_chart;
+
+            document.getElementById('downloadStat').textContent =
+                `${download.box_plot.p90 ? download.box_plot.p90.toFixed(2) : '-'} Mbps`;
+            document.getElementById('uploadStat').textContent =
+                `${upload.box_plot.p90 ? upload.box_plot.p90.toFixed(2) : '-'} Mbps`;
+            document.getElementById('idleLatencyStat').textContent =
+                `${latency.idle_box_plot.median ? latency.idle_box_plot.median.toFixed(2) : '-'} ms`;
+            document.getElementById('loadedLatencyStat').textContent =
+                `${latency.loaded_box_plot.median ? latency.loaded_box_plot.median.toFixed(2) : '-'} ms`;
+
+            const bufferbloat = latency.loaded_box_plot.median - latency.idle_box_plot.median;
+            document.getElementById('bufferbloatStat').textContent =
+                `+${bufferbloat.toFixed(2)} ms`;
+
+            document.getElementById('packetLossStat').textContent =
+                `${(packetLoss.loss_ratio * 100).toFixed(2)}%`;
+            document.getElementById('avgRttStat').textContent =
+                `${packetLoss.average_rtt_ms.toFixed(2)} ms`;
+        }
+    </script>
+</body>
+</html>
